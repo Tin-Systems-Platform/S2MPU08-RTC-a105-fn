@@ -1,0 +1,28 @@
+## @file
+#  Galaxy A10 S2MPU08 EFI real-time clock library.
+#
+#  SPDX-License-Identifier: BSD-2-Clause
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = S2MPU08RtcLib
+  FILE_GUID                      = 8d94c0a1-88f2-4c08-8b84-0a105f00a001
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 0.1
+  LIBRARY_CLASS                  = RealTimeClockLib
+
+[Sources]
+  S2MPU08RtcLib.c
+  S2MPU08RtcCodec.c
+  S2MPU08RtcTransport.c
+
+[Packages]
+  S2MPU08-RTC-a105-fn/S2MPU08RtcPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdePkg/MdePkg.dec
+
+[LibraryClasses]
+  BaseMemoryLib
+  DebugLib
+  TimeBaseLib

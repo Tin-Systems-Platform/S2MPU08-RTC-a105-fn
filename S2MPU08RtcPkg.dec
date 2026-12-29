@@ -1,0 +1,14 @@
+## @file
+#  Package metadata for the Galaxy A10 S2MPU08 RTC library.
+#
+#  SPDX-License-Identifier: BSD-2-Clause
+##
+
+[Defines]
+  DEC_SPECIFICATION              = 0x0001001B
+  PACKAGE_NAME                   = S2MPU08RtcPkg
+  PACKAGE_GUID                   = 17b72801-03f1-4f15-a105-000000000001
+  PACKAGE_VERSION                = 0.1
+
+[Includes]
+  .

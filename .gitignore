@@ -1,0 +1,17 @@
+# EDK II build output and local build workspace
+/Build/
+/.build/
+/Conf/
+
+# Common generated artifacts
+*.efi
+*.fd
+*.map
+*.obj
+*.o
+*.a
+*.lib
+*.pdb
+*.log
+*.pyc
+__pycache__/
