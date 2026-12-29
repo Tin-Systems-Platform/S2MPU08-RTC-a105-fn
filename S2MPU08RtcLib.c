@@ -20,7 +20,6 @@
 #include "S2MPU08RtcTransport.h"
 
 STATIC BOOLEAN  mSoftwareClockInitialized;
-STATIC BOOLEAN  mTransportUnavailableReported;
 STATIC UINT64   mSoftwareClockFrequency;
 STATIC UINT64   mSoftwareClockCounter;
 STATIC UINTN    mSoftwareClockEpoch;
@@ -136,11 +135,6 @@ LibGetTime (
 
   Status = S2mpu08RtcReadRegisters (RtcData, Capabilities);
   if (Status == EFI_UNSUPPORTED) {
-    if (!mTransportUnavailableReported) {
-      DEBUG ((DEBUG_WARN, "S2MPU08 RTC: transport unavailable; using software clock\n"));
-      mTransportUnavailableReported = TRUE;
-    }
-
     return S2mpu08RtcGetSoftwareTime (Time, Capabilities);
   }
 
