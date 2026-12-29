@@ -43,6 +43,7 @@ surrounding source tree. The script forwards additional arguments to EDK II's
 ## What this build verifies
 
 The DSC compiles `S2MPU08RtcLib` for AARCH64. It does not build the complete
-Galaxy A10 firmware, select this library in a platform DSC, communicate with
-ACPM/SPEEDY, or test the RTC on hardware. The compiled library still returns
-`EFI_UNSUPPORTED` for hardware reads and writes.
+Galaxy A10 firmware, implement ACPM/SPEEDY communication, or test the RTC on
+hardware. The transport returns
+`EFI_UNSUPPORTED` for hardware reads and writes; the library uses its
+volatile software fallback when the transport is unsupported.

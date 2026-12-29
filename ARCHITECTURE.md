@@ -26,13 +26,21 @@ Samsung RTC driver does not use subsecond data. Counter years outside
 
 ## Current behavior
 
-- `LibGetTime` asks the transport for seven bytes. The current stub returns
-  `EFI_UNSUPPORTED`, so hardware-backed reads do not succeed.
+- `LibGetTime` asks the transport for seven bytes. If the current stub
+  returns `EFI_UNSUPPORTED`, the library serves a volatile software clock
+  anchored to the firmware build epoch and ARM performance counter.
 - `LibSetTime` validates EFI time and encodes the bytes, then calls the
-  transport. The current stub returns `EFI_UNSUPPORTED` without writing.
+  transport. If the transport returns `EFI_UNSUPPORTED`, it sets the
+  software clock in memory. That setting is lost at reset.
 - Wakeup/alarm calls return `EFI_UNSUPPORTED` after required-pointer checks.
 - Initialization performs no controller or PMIC setup.
-- No hardware transport, platform selection, or on-device RTC test is present.
+- The Tinos-mobile root build selects this library through a temporary
+  platform patch. No hardware transport or on-device RTC test is present.
+
+The software fallback exists so an unavailable RTC transport does not make
+UEFI time callers fail. It does not read or write PMIC registers, does not
+survive reset, and is only as accurate as the ARM performance counter after
+using the firmware build timestamp as its starting epoch.
 
 ## Preferred transport direction: ACPM
 

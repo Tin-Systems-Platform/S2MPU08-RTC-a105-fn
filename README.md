@@ -6,8 +6,10 @@ driver family.
 
 **The hardware transport is not implemented.** The current transport stub
 returns `EFI_UNSUPPORTED` and performs no MMIO, ACPM request, SPEEDY transfer,
-PMIC register access, or PMIC write. This package has not been selected by the
-Galaxy A10 platform configuration and has not been tested on-device.
+PMIC register access, or PMIC write. When the transport reports unsupported,
+the EDK II library uses a volatile software clock based on the firmware build
+time and ARM performance counter so callers can continue. This is not a
+hardware-backed or persistent clock.
 
 ## Project status
 
@@ -19,11 +21,14 @@ Implemented:
 - EFI timezone/daylight conversion using the settings supplied by
   `RealTimeClockRuntimeDxe`.
 - A fail-closed transport boundary.
+- A software clock fallback when transport access is unavailable.
 
 Not implemented or validated:
 
 - ACPM IPC or direct Exynos SPEEDY communication.
 - Hardware-backed `GetTime` or `SetTime`.
+- Persistent time setting when the transport is unavailable; software
+  `SetTime` changes are volatile and last only until reset.
 - Runtime access after `ExitBootServices()`.
 - RTC wakeup/alarm support.
 - Hardware capabilities such as accuracy, full retention, and board revision
@@ -38,8 +43,8 @@ Not implemented or validated:
 
 ## Current platform selection
 
-The EDK II Galaxy A10 platform continues to select
-`EmbeddedPkg/Library/VirtualRealTimeClockLib`. The optional mapping in
-`S2MPU08RtcLib.dsc.inc` is a reference for a future integration. Do not select
-this library until a transport and its OS/runtime ownership contract have
-been established and validated.
+The Tinos-mobile root build selects this library through
+`patches/edk2-exynos7885/003-s2mpu08-rtc.patch`. The patch is applied only
+while building the firmware and then reversed in the Exynos source checkout.
+The current build therefore links this library, but uses its software
+fallback until a verified hardware transport and ownership contract exist.

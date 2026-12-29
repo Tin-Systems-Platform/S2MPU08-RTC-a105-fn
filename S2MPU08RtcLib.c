@@ -10,12 +10,115 @@
 
 #include <Uefi.h>
 
+#include <Library/BaseLib.h>
 #include <Library/DebugLib.h>
 #include <Library/RealTimeClockLib.h>
+#include <Library/TimerLib.h>
 #include <Library/TimeBaseLib.h>
 
 #include "S2MPU08RtcCodec.h"
 #include "S2MPU08RtcTransport.h"
+
+STATIC BOOLEAN  mSoftwareClockInitialized;
+STATIC BOOLEAN  mTransportUnavailableReported;
+STATIC UINT64   mSoftwareClockFrequency;
+STATIC UINT64   mSoftwareClockCounter;
+STATIC UINTN    mSoftwareClockEpoch;
+
+STATIC
+EFI_STATUS
+S2mpu08RtcInitializeSoftwareClock (
+  VOID
+  )
+{
+  if (mSoftwareClockInitialized) {
+    return EFI_SUCCESS;
+  }
+
+  mSoftwareClockFrequency = GetPerformanceCounterProperties (NULL, NULL);
+  if (mSoftwareClockFrequency == 0) {
+    return EFI_DEVICE_ERROR;
+  }
+
+  mSoftwareClockCounter = GetPerformanceCounter ();
+  mSoftwareClockEpoch   = BUILD_EPOCH;
+  mSoftwareClockInitialized = TRUE;
+  return EFI_SUCCESS;
+}
+
+STATIC
+EFI_STATUS
+S2mpu08RtcGetSoftwareTime (
+  IN OUT EFI_TIME              *Time,
+  OUT EFI_TIME_CAPABILITIES    *Capabilities OPTIONAL
+  )
+{
+  EFI_STATUS  Status;
+  UINT64      Counter;
+  UINT64      CounterDelta;
+  UINT64      Remainder;
+  UINTN       EpochSeconds;
+
+  Status = S2mpu08RtcInitializeSoftwareClock ();
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  Counter      = GetPerformanceCounter ();
+  CounterDelta = Counter - mSoftwareClockCounter;
+  EpochSeconds = mSoftwareClockEpoch +
+                 DivU64x64Remainder (CounterDelta, mSoftwareClockFrequency, &Remainder);
+  EpochToEfiTime (EpochSeconds, Time);
+  Time->Nanosecond = (UINT32)(MultU64x64 (Remainder, 1000000000U) / mSoftwareClockFrequency);
+
+  if (Capabilities != NULL) {
+    Capabilities->Accuracy   = 0;
+    Capabilities->Resolution = 1;
+    Capabilities->SetsToZero = FALSE;
+  }
+
+  return EFI_SUCCESS;
+}
+
+STATIC
+EFI_STATUS
+S2mpu08RtcSetSoftwareTime (
+  IN EFI_TIME  *Time
+  )
+{
+  EFI_STATUS  Status;
+  UINTN       EpochSeconds;
+  UINTN       Offset;
+
+  Status = S2mpu08RtcInitializeSoftwareClock ();
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  EpochSeconds = EfiTimeToEpoch (Time);
+  if (Time->TimeZone != EFI_UNSPECIFIED_TIMEZONE) {
+    if (Time->TimeZone < 0) {
+      EpochSeconds += (UINTN)(-(INT32)Time->TimeZone) * SEC_PER_MIN;
+    } else {
+      Offset = (UINTN)Time->TimeZone * SEC_PER_MIN;
+      if (EpochSeconds < Offset) {
+        return EFI_UNSUPPORTED;
+      }
+
+      EpochSeconds -= Offset;
+    }
+  } else if ((Time->Daylight & EFI_TIME_IN_DAYLIGHT) != 0) {
+    if (EpochSeconds < SEC_PER_HOUR) {
+      return EFI_UNSUPPORTED;
+    }
+
+    EpochSeconds -= SEC_PER_HOUR;
+  }
+
+  mSoftwareClockEpoch   = EpochSeconds;
+  mSoftwareClockCounter = GetPerformanceCounter ();
+  return EFI_SUCCESS;
+}
 
 EFI_STATUS
 EFIAPI
@@ -32,8 +135,17 @@ LibGetTime (
   }
 
   Status = S2mpu08RtcReadRegisters (RtcData, Capabilities);
+  if (Status == EFI_UNSUPPORTED) {
+    if (!mTransportUnavailableReported) {
+      DEBUG ((DEBUG_WARN, "S2MPU08 RTC: transport unavailable; using software clock\n"));
+      mTransportUnavailableReported = TRUE;
+    }
+
+    return S2mpu08RtcGetSoftwareTime (Time, Capabilities);
+  }
+
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_WARN, "S2MPU08 RTC: read unavailable (%r)\n", Status));
+    DEBUG ((DEBUG_ERROR, "S2MPU08 RTC: read failed (%r)\n", Status));
     return Status;
   }
 
@@ -70,7 +182,12 @@ LibSetTime (
     return Status;
   }
 
-  return S2mpu08RtcWriteRegisters (RtcData);
+  Status = S2mpu08RtcWriteRegisters (RtcData);
+  if (Status == EFI_UNSUPPORTED) {
+    return S2mpu08RtcSetSoftwareTime (Time);
+  }
+
+  return Status;
 }
 
 EFI_STATUS
